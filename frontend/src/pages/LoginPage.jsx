@@ -1,19 +1,29 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { useAuth } from '../services/auth.jsx';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const { signIn } = useAuth();
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
 
-  function login(event) {
+  async function login(event) {
     event.preventDefault();
     if (!email.trim() || !password) {
       setError('Enter your email and password.');
       return;
     }
-    // waiting on the backend login route
-    setError('Login is not connected yet. You have not been signed in.');
+    setError('');
+    setPending(true);
+    try {
+      await signIn('login', { email, password });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -24,9 +34,8 @@ export default function LoginPage() {
       </div>
       <section className="panel" aria-labelledby="login-heading">
         <h2 id="login-heading">Welcome back</h2>
-        <p className="field-note" id="login-note">Account sign-in is not available yet. This form will not sign you in.</p>
-        <form aria-describedby="login-note" onSubmit={login}>
-          <fieldset>
+        <form onSubmit={login}>
+          <fieldset disabled={pending}>
             <legend className="visually-hidden">Login details</legend>
             <label htmlFor="login-email">Email address</label>
             <input id="login-email" type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={(event) => setEmail(event.target.value)} />

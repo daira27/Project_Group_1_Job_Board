@@ -201,7 +201,7 @@ router.get('/:id', async (req, res, next) => {
 
   try {
     const result = await req.app.locals.db.query(
-      `${jobSelect} WHERE jobs.id = $1`,
+      `${selectJobs(true)} WHERE jobs.id = $1`,
       [id],
     );
     if (result.rows.length === 0) {

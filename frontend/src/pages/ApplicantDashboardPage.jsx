@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
+import { useApiResource } from '../hooks/useApiResource.js';
 import WorkspaceLayout from '../components/WorkspaceLayout.jsx';
 
-// null means not connected yet, [] means no applications
-export default function ApplicantDashboardPage({ user, applications = null }) {
+export default function ApplicantDashboardPage({ user }) {
+  const { data: applications, loading, error, refresh } = useApiResource('/applications/mine');
   return (
     <WorkspaceLayout title="Job seeker workspace" user={user}>
       <div className="page-heading">
@@ -11,8 +12,10 @@ export default function ApplicantDashboardPage({ user, applications = null }) {
       </div>
       <section className="panel" aria-labelledby="applications-heading">
         <h2 id="applications-heading">My applications</h2>
-        {applications === null ? (
-          <p role="status">Applications cannot be loaded yet because the application service is not connected.</p>
+        {loading ? (
+          <p role="status">Loading your applications…</p>
+        ) : error ? (
+          <div role="alert"><p>{error.message}</p><button type="button" onClick={refresh}>Try Again</button></div>
         ) : applications.length === 0 ? (
           <p>You have not submitted any applications yet. <Link to="/">Find jobs</Link> to get started.</p>
         ) : (
@@ -22,7 +25,10 @@ export default function ApplicantDashboardPage({ user, applications = null }) {
 
               return (
                 <li key={application.id}>
-                  <h3><Link to={`/jobs/${application.job_id}`}>{application.job_title || `Job #${application.job_id}`}</Link></h3>
+                  <h3>{application.job_removed
+                    ? application.job_title
+                    : <Link to={`/jobs/${application.job_id}`}>{application.job_title}</Link>}</h3>
+                  {application.job_removed && <p className="field-note">Posting removed</p>}
                   <p>{application.employer || 'Employer not provided'}</p>
                   {date && !Number.isNaN(date.getTime()) && (
                     <p className="field-note">Applied on <time dateTime={application.applied_at}>{date.toLocaleDateString()}</time></p>

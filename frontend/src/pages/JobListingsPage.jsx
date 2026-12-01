@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import JobCard from '../components/JobCard.jsx';
 import JobFilters from '../components/JobFilters.jsx';
-import JobDataNotice from '../components/JobDataNotice.jsx';
 import JobRequestState from '../components/JobRequestState.jsx';
 import { getJobs, searchJobs } from '../services/jobs.js';
 import { createFilterParams, emptyFilters, readFilters } from '../utils/jobs.js';
@@ -65,7 +64,6 @@ export default function JobListingsPage() {
 
   return (
     <>
-      <JobDataNotice />
       <form onSubmit={submitSearch}>
         <section className="hero panel" aria-labelledby="hero-heading">
           <h1 id="hero-heading">Find Your Next Opportunity</h1>

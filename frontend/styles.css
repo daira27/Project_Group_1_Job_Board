@@ -620,3 +620,10 @@ textarea {
     flex-direction: row;
   }
 }
+
+.profile-picture {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}

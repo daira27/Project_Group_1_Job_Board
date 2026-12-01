@@ -79,7 +79,7 @@ Example create body and response. A PATCH can send only `{"status":"closed"}`.
 {"id":24,"employer_id":12,"title":"Junior Developer","description":"Maintain web applications.","location":"Remote","job_type":"Full-time","requirements":"JavaScript\nPostgreSQL","min_salary":"50000.00","max_salary":"70000.00","status":"open","created_at":"2026-11-30T18:00:00.000Z","updated_at":"2026-11-30T18:00:00.000Z"}
 ```
 
-`GET /api/jobs`, `GET /api/jobs/search`, and `GET /api/jobs/:id` remain public. They return the existing job fields plus `requirements`. Public search is open-only. The public catalog includes closed and filled postings. Removed jobs disappear from public and employer job lists. The employer job list includes the company's display fields and status. A removed job's applications remain accessible to its employer and to each applicant through their respective histories.
+`GET /api/jobs`, `GET /api/jobs/search`, and `GET /api/jobs/:id` remain public. They return the existing job fields plus `requirements`. The detail endpoint also returns `status` so applicants can see when a posting is closed or filled. Public search is open-only. The public catalog includes closed and filled postings. Removed jobs disappear from public and employer job lists. The employer job list includes the company's display fields and status. A removed job's applications remain accessible to its employer and to each applicant through their respective histories.
 
 ## Applications
 
@@ -145,10 +145,9 @@ Example notification list. The mark-read response returns the updated notificati
 | `413 Content Too Large` | JSON exceeded Express's default body limit. Example `{"error":"Request body too large"}`. |
 | `500 Internal Server Error` | Unexpected database or server issue. Example `{"error":"Internal server error"}`. |
 
-## React form and service changes for the frontend handoff
+## React integration
 
-- Add an employer-only company name field and submit it as `company_name`.
-- Read `{ user, token }` from sign-up or login, hydrate account identity with `GET /auth/me`, and add the bearer header to protected requests.
-- Use `GET /jobs/mine` for employer listings. Send `requirements` as multiline text from the existing textarea.
-- The profile API supports biography and a picture URL. The frontend currently has a disabled file picker and a skills input. Use a URL field for the picture and omit `skills` from the profile payload.
-- Supply applications and notifications from the protected endpoints to the existing page components. Add status and mark-read actions as needed.
+- Employer sign-up submits the company name as `company_name`. The auth provider keeps the access token in session storage and restores account identity with `GET /auth/me`.
+- The employer dashboard reads `GET /jobs/mine` and submits the existing requirements textarea as multiline text.
+- The profile form saves biography and an HTTP(S) picture URL. The former skills field and direct image uploads have no persistence endpoint. Applications support an optional cover letter. Resume uploads have no endpoint.
+- Applications and notifications use live data. The notifications list and header count refresh on navigation and after marking a notification as read.

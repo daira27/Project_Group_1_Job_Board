@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import JobDataNotice from '../components/JobDataNotice.jsx';
 import JobRequestState from '../components/JobRequestState.jsx';
+import { useAuth } from '../services/auth.jsx';
 import { getJob } from '../services/jobs.js';
 import { companyName, formatSalary } from '../utils/jobs.js';
 
 export default function JobDetailsPage({ user }) {
+  const { request } = useAuth();
   const { jobId } = useParams();
   const { search } = useLocation();
   const [job, setJob] = useState(null);
@@ -14,6 +15,8 @@ export default function JobDetailsPage({ user }) {
   const [retryCount, setRetryCount] = useState(0);
   const [showApplication, setShowApplication] = useState(false);
   const [coverLetter, setCoverLetter] = useState('');
+  const [applicationPending, setApplicationPending] = useState(false);
+  const [submittedJobId, setSubmittedJobId] = useState(null);
   const [applicationError, setApplicationError] = useState('');
 
   useEffect(() => {
@@ -42,21 +45,33 @@ export default function JobDetailsPage({ user }) {
     return () => controller.abort();
   }, [jobId, retryCount]);
 
-  function submitApplication(event) {
+  async function submitApplication(event) {
     event.preventDefault();
     if (user?.role !== 'applicant') {
       setApplicationError('Sign in as a job seeker before applying.');
       return;
     }
-    // waiting on the backend application route
-    setApplicationError('Application submission is not connected yet. No application has been sent.');
+    setApplicationPending(true);
+    setApplicationError('');
+    try {
+      await request(`/jobs/${jobId}/applications`, {
+        method: 'POST', body: { cover_letter: coverLetter.trim() || null },
+      });
+      setSubmittedJobId(jobId);
+      setShowApplication(false);
+    } catch (requestError) {
+      setApplicationError(requestError.message);
+    } finally {
+      setApplicationPending(false);
+    }
   }
 
+  const submitted = submittedJobId === jobId;
+  const closed = job?.status && job.status !== 'open';
   const salary = job ? formatSalary(job) : '';
 
   return (
     <>
-      <JobDataNotice />
       <Link className="back-link" to={`/${search}`}>&larr; Back to job search</Link>
       {loading || error ? (
         <>
@@ -97,19 +112,19 @@ export default function JobDetailsPage({ user }) {
             ) : (
               <p className="field-note">Applying as {user.name} &middot; {user.email}</p>
             )}
-            <p className="field-note" id="application-note">Application submission is not available yet. This form will not send an application.</p>
-            <button className="full-width" type="button" disabled={Boolean(user && user.role !== 'applicant')} aria-expanded={showApplication} aria-controls="application-form" onClick={() => setShowApplication(!showApplication)}>
-              {showApplication ? 'Cancel Application' : 'Apply Now'}
-            </button>
-            {showApplication && (
-              <form className="application-form" id="application-form" aria-describedby="application-note" onSubmit={submitApplication}>
-                <fieldset disabled={!user || user.role !== 'applicant'}>
+            {closed && <p role="status">This job is no longer accepting applications.</p>}
+            {submitted && <p role="status">Application submitted.</p>}
+            {user?.role === 'applicant' && !closed && !submitted && (
+              <button className="full-width" type="button" disabled={applicationPending} aria-expanded={showApplication} aria-controls={showApplication ? 'application-form' : undefined} onClick={() => setShowApplication(!showApplication)}>
+                {showApplication ? 'Cancel Application' : 'Apply Now'}
+              </button>
+            )}
+            {showApplication && user?.role === 'applicant' && !closed && !submitted && (
+              <form className="application-form" id="application-form" onSubmit={submitApplication}>
+                <fieldset disabled={applicationPending}>
                   <legend className="visually-hidden">Application for {job.title}</legend>
-                  <label htmlFor="application-resume">Resume</label>
-                  <input id="application-resume" type="file" disabled aria-describedby="resume-note" />
-                  <p className="field-note" id="resume-note">Resume uploads are not supported yet.</p>
                   <label htmlFor="application-cover-letter">Cover letter (optional)</label>
-                  <textarea id="application-cover-letter" name="cover_letter" rows="6" value={coverLetter} onChange={(event) => setCoverLetter(event.target.value)} placeholder="Tell the employer why you are interested in this role." />
+                  <textarea id="application-cover-letter" name="cover_letter" maxLength={10000} rows="6" value={coverLetter} onChange={(event) => setCoverLetter(event.target.value)} placeholder="Tell the employer why you are interested in this role." />
                   {applicationError && <p className="form-error" role="alert">{applicationError}</p>}
                   <button className="full-width" type="submit">Submit Application</button>
                 </fieldset>
