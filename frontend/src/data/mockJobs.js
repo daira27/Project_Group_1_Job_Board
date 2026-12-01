@@ -1,4 +1,4 @@
-// Temporary demonstration records, never used unless VITE_USE_MOCK_DATA=true.
+// sample jobs are only used when VITE_USE_MOCK_DATA=true
 export const mockJobs = [
   {
     id: 101,

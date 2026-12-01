@@ -26,7 +26,7 @@ export default function JobListingsPage() {
       setLoading(true);
       setError(null);
       try {
-        // Keep filter choices based on the full list, even while searching.
+        // use the full list so searching doesn't remove filter choices
         const allJobs = await getJobs({ signal: controller.signal });
         if (controller.signal.aborted) return;
         setCatalog(allJobs);

@@ -31,7 +31,7 @@ export function formatSalary(job) {
   const max = salaryNumber(job.max_salary);
   const format = (value) => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
-  // The API mixes hourly and annual amounts without currency or period metadata.
+  // leave out the currency and pay period since the api doesn't provide them
   if (min !== null && max !== null) return min === max ? format(min) : `${format(min)} – ${format(max)}`;
   if (min !== null) return `From ${format(min)}`;
   if (max !== null) return `Up to ${format(max)}`;
