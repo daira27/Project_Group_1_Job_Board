@@ -6,7 +6,7 @@ export default function AppLayout({ user, onLogout }) {
   const { pathname } = useLocation();
   const mainRef = useRef(null);
 
-  // Move keyboard and screen reader focus to the new page after navigation.
+  // focus the new page so keyboard and screen reader users can follow it
   useEffect(() => {
     const heading = mainRef.current.querySelector('h1');
     document.title = heading ? `${heading.textContent} | Online Job Portal` : 'Online Job Portal';

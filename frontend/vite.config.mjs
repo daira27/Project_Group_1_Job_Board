@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '/api': {
-          // Matches backend/src/server.js and backend/.env.example.
+          // port 3000 matches the backend's default
           target: env.API_PROXY_TARGET || 'http://127.0.0.1:3000',
           changeOrigin: true,
         },

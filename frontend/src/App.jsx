@@ -12,7 +12,7 @@ import NotificationsPage from './pages/NotificationsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
-  // Only a successful backend login should set this. Auth routes are not available yet.
+  // wait for a real backend login before setting the user
   const [user, setUser] = useState(null);
   const navigate = useNavigate();
   const dashboardPath = user?.role === 'employer' ? '/employer' : '/dashboard';

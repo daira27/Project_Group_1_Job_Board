@@ -12,7 +12,7 @@ export default function LoginPage() {
       setError('Enter your email and password.');
       return;
     }
-    // No login request until the backend provides an authentication route.
+    // waiting on the backend login route
     setError('Login is not connected yet. You have not been signed in.');
   }
 
