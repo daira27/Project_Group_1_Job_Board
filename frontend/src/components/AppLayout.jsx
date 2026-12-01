@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import Header from './Header.jsx';
 
-export default function AppLayout({ user, onLogout }) {
+export default function AppLayout({ user, onLogout, unreadCount }) {
   const { pathname } = useLocation();
   const mainRef = useRef(null);
 
@@ -17,7 +17,7 @@ export default function AppLayout({ user, onLogout }) {
   return (
     <>
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <Header user={user} onLogout={onLogout} />
+      <Header user={user} onLogout={onLogout} unreadCount={unreadCount} />
       <main className="container page-content" id="main-content" ref={mainRef} tabIndex={-1}>
         <Outlet />
       </main>

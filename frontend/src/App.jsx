@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Navigate, Route, Routes, useNavigate } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { useAuth } from './services/auth.jsx';
+import { useApiResource } from './hooks/useApiResource.js';
 import AppLayout from './components/AppLayout.jsx';
 import JobListingsPage from './pages/JobListingsPage.jsx';
 import JobDetailsPage from './pages/JobDetailsPage.jsx';
@@ -12,19 +13,37 @@ import NotificationsPage from './pages/NotificationsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
-  // wait for a real backend login before setting the user
-  const [user, setUser] = useState(null);
+  const { user, logout, restoring, restoreError, retryRestore } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const dashboardPath = user?.role === 'employer' ? '/employer' : '/dashboard';
+  const notifications = useApiResource(user ? '/notifications' : null, pathname);
+  const unreadCount = notifications.data?.filter((item) => !item.is_read).length;
 
-  function logout() {
-    setUser(null);
-    navigate('/login');
+  function signOut() {
+    logout();
+    navigate('/login', { replace: true });
+  }
+
+  if (restoring) {
+    return (
+      <main className="container page-content">
+        {restoreError ? (
+          <div className="panel" role="alert">
+            <p>{restoreError}</p>
+            <div className="form-actions">
+              <button type="button" onClick={retryRestore}>Retry session</button>
+              <button type="button" className="button-secondary" onClick={signOut}>Sign out</button>
+            </div>
+          </div>
+        ) : <p role="status">Restoring your session…</p>}
+      </main>
+    );
   }
 
   return (
     <Routes>
-      <Route element={<AppLayout user={user} onLogout={logout} />}>
+      <Route element={<AppLayout user={user} onLogout={signOut} unreadCount={unreadCount} />}>
         <Route index element={<JobListingsPage />} />
         <Route path="jobs/:jobId" element={<JobDetailsPage user={user} />} />
         <Route path="login" element={user ? <Navigate to={dashboardPath} replace /> : <LoginPage />} />
@@ -37,8 +56,7 @@ export default function App() {
         } />
         <Route path="notifications" element={
           !user ? <Navigate to="/login" replace />
-            : user.role === 'applicant' ? <NotificationsPage user={user} />
-              : <Navigate to="/profile" replace />
+            : <NotificationsPage user={user} notifications={notifications} />
         } />
         <Route path="employer" element={
           !user ? <Navigate to="/login" replace />

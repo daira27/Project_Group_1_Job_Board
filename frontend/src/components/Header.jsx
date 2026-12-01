@@ -1,6 +1,6 @@
 import { Link, NavLink } from 'react-router';
 
-export default function Header({ user, onLogout }) {
+export default function Header({ user, onLogout, unreadCount }) {
   return (
     <header className="site-header">
       <div className="container header-content">
@@ -11,7 +11,7 @@ export default function Header({ user, onLogout }) {
           <NavLink to="/" end>Find Jobs</NavLink>
           {user?.role === 'applicant' && <NavLink to="/dashboard">My Applications</NavLink>}
           {user && <NavLink to="/profile">My Profile</NavLink>}
-          {user?.role === 'applicant' && <NavLink to="/notifications">Notifications</NavLink>}
+          {user && <NavLink to="/notifications">Notifications{unreadCount > 0 && ` (${unreadCount} unread)`}</NavLink>}
           {user?.role === 'employer' && <NavLink to="/employer">Employer Dashboard</NavLink>}
         </nav>
         <nav className="account-nav" aria-label="Account navigation">

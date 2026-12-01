@@ -1,55 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import WorkspaceLayout from '../components/WorkspaceLayout.jsx';
-import { getJobs, usingMockData } from '../services/jobs.js';
+import { useApiResource } from '../hooks/useApiResource.js';
+import { useAuth } from '../services/auth.jsx';
 
 const emptyJob = {
   title: '',
   location: '',
   job_type: 'Full-time',
+  status: 'open',
   min_salary: '',
   max_salary: '',
   description: '',
   requirements: '',
 };
 
-export default function EmployerPage({ user, applications = null }) {
-  const [jobs, setJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [retryCount, setRetryCount] = useState(0);
+export default function EmployerPage({ user }) {
+  const { request } = useAuth();
+  const { data: jobs = [], loading, error: loadError, refresh: refreshJobs } = useApiResource('/jobs/mine');
+  const [selectedJob, setSelectedJob] = useState(null);
+  const { data: applications = [], loading: loadingApplications, error: applicationsError, refresh: refreshApplications } =
+    useApiResource(selectedJob ? `/jobs/${selectedJob.id}/applications` : null);
   const [jobForm, setJobForm] = useState({ ...emptyJob });
   const [editingId, setEditingId] = useState(null);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadJobs() {
-      setLoading(true);
-      setLoadError('');
-      if (usingMockData) {
-        setLoadError('Employer postings are not available in demo mode. Sample jobs are not linked to user accounts.');
-        setLoading(false);
-        return;
-      }
-
-      try {
-        // use employer ids to find this user's jobs in the public list
-        const allJobs = await getJobs({ signal: controller.signal });
-        if (!controller.signal.aborted) {
-          setJobs(allJobs.filter((job) => Number(job.employer_id) === Number(user.id)));
-        }
-      } catch (requestError) {
-        if (!controller.signal.aborted) setLoadError(requestError.message);
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-
-    loadJobs();
-    return () => controller.abort();
-  }, [user.id, retryCount]);
+  const [message, setMessage] = useState('');
 
   function updateField(name, value) {
     setJobForm((current) => ({ ...current, [name]: value }));
@@ -57,11 +33,13 @@ export default function EmployerPage({ user, applications = null }) {
 
   function editJob(job) {
     setEditingId(job.id);
+    setMessage('');
     setError('');
     setJobForm({
       title: job.title || '',
       location: job.location || '',
       job_type: job.job_type || 'Full-time',
+      status: job.status,
       min_salary: job.min_salary ?? '',
       max_salary: job.max_salary ?? '',
       description: job.description || '',
@@ -75,7 +53,7 @@ export default function EmployerPage({ user, applications = null }) {
     setError('');
   }
 
-  function saveJob(event) {
+  async function saveJob(event) {
     event.preventDefault();
     if (!jobForm.title.trim() || !jobForm.location.trim() || !jobForm.description.trim()) {
       setError('Enter a job title, location, and description.');
@@ -85,9 +63,50 @@ export default function EmployerPage({ user, applications = null }) {
       setError('Maximum salary must be at least the minimum salary.');
       return;
     }
-    setError(editingId
-      ? 'Saving job changes is not connected yet. No posting has been updated.'
-      : 'Posting jobs is not connected yet. No posting has been created.');
+    const saved = await write(
+      editingId ? `/jobs/${editingId}` : '/jobs',
+      { method: editingId ? 'PATCH' : 'POST', body: jobForm },
+      editingId ? 'Posting updated.' : 'Job posted.',
+    );
+    if (saved) {
+      cancelEdit();
+      refreshJobs();
+      if (editingId === selectedJob?.id) {
+        setSelectedJob({ ...selectedJob, title: jobForm.title });
+        refreshApplications();
+      }
+    }
+  }
+
+  async function write(path, options, success) {
+    setPending(true);
+    setError('');
+    setMessage('');
+    try {
+      await request(path, options);
+      setMessage(success);
+      return true;
+    } catch (requestError) {
+      setError(requestError.message);
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function removeJob(job) {
+    if (!window.confirm(`Remove “${job.title}” from the job board?`)) return;
+    if (await write(`/jobs/${job.id}`, { method: 'DELETE' }, 'Posting removed. Application history was kept.')) {
+      if (editingId === job.id) cancelEdit();
+      if (selectedJob?.id === job.id) setSelectedJob(null);
+      refreshJobs();
+    }
+  }
+
+  async function changeStatus(id, status) {
+    if (await write(`/applications/${id}/status`, { method: 'PATCH', body: { status } }, 'Application status updated.')) {
+      refreshApplications();
+    }
   }
 
   return (
@@ -96,39 +115,47 @@ export default function EmployerPage({ user, applications = null }) {
         <h1>Employer dashboard</h1>
         <p>Manage your job postings and find your next teammate.</p>
       </div>
-      <p className="field-note">Job creation, saving, and deletion are not connected yet. You can prepare a draft, but changes will not be saved.</p>
+      {message && <p role="status">{message}</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="two-column-layout">
         <section className="panel" aria-labelledby="my-jobs-heading">
-          <h2 id="my-jobs-heading">My open jobs</h2>
-          <p className="field-note">Only public open postings can be loaded currently. Closed and filled postings require an employer jobs API.</p>
+          <h2 id="my-jobs-heading">My job postings</h2>
           {loading ? <p role="status">Loading your jobs…</p> : loadError ? (
             <div role="alert">
-              <p>{loadError}</p>
-              {!usingMockData && <button className="button-secondary" type="button" onClick={() => setRetryCount((count) => count + 1)}>Try Again</button>}
+              <p>{loadError.message}</p>
+              <button className="button-secondary" type="button" onClick={refreshJobs}>Try Again</button>
             </div>
           ) : jobs.length === 0 ? (
-            <p>No public open postings were found for your account.</p>
+            <p>You have no job postings yet.</p>
           ) : (
             <ul className="employer-jobs">
               {jobs.map((job) => (
                 <li key={job.id}>
                   <h3>{job.title}</h3>
-                  <p className="job-meta">{job.location} &middot; {job.job_type}</p>
+                  <p className="job-meta">{job.location} &middot; {job.job_type} &middot; {job.status}</p>
                   <div className="form-actions">
                     <Link to={`/jobs/${job.id}`}>View job</Link>
-                    <button className="button-secondary" type="button" onClick={() => editJob(job)}>Edit</button>
-                    <button className="button-secondary" type="button" onClick={() => setError('Deleting jobs is not connected yet. No posting has been deleted.')}>Delete</button>
+                    <button className="button-secondary" type="button" disabled={pending} onClick={() => editJob(job)}>Edit</button>
+                    <button className="button-secondary" type="button" disabled={pending} onClick={() => removeJob(job)}>Delete</button>
+                    <button className="button-secondary" type="button" aria-pressed={selectedJob?.id === job.id} disabled={pending} onClick={() => {
+                      setSelectedJob(job);
+                      setError('');
+                      setMessage('');
+                      if (selectedJob?.id === job.id) refreshApplications();
+                    }}>View Applications</button>
                   </div>
                 </li>
               ))}
             </ul>
           )}
           <div className="job-detail-section">
-            <h2>Applications</h2>
-            <p className="field-note">Application status updates are not connected yet.</p>
-            {applications === null ? (
-              <p role="status">Applicants cannot be loaded yet because the employer applications service is not connected.</p>
+            <h2>{selectedJob ? `Applications for ${selectedJob.title}` : 'Applications'}</h2>
+            {!selectedJob ? (
+              <p>Select a posting to review its applications.</p>
+            ) : loadingApplications ? (
+              <p role="status">Loading applications…</p>
+            ) : applicationsError ? (
+              <div role="alert"><p>{applicationsError.message}</p><button type="button" onClick={refreshApplications}>Try Again</button></div>
             ) : applications.length === 0 ? (
               <p>No applications for your jobs yet.</p>
             ) : (
@@ -139,9 +166,8 @@ export default function EmployerPage({ user, applications = null }) {
                     <p><Link to={`/jobs/${application.job_id}`}>{application.job_title || `Job #${application.job_id}`}</Link></p>
                     {application.cover_letter && <p className="job-full-text">{application.cover_letter}</p>}
                     <label htmlFor={`application-status-${application.id}`}>Application status</label>
-                    <select id={`application-status-${application.id}`} value={application.status || ''} disabled>
-                      <option value="">Not provided</option>
-                      {['submitted', 'reviewing', 'accepted', 'rejected'].map((status) => <option key={status} value={status}>{status}</option>)}
+                    <select id={`application-status-${application.id}`} value={application.status} disabled={pending} onChange={(event) => changeStatus(application.id, event.target.value)}>
+                      {['applied', 'offer', 'denied'].map((status) => <option key={status} value={status}>{status}</option>)}
                     </select>
                   </li>
                 ))}
@@ -152,7 +178,7 @@ export default function EmployerPage({ user, applications = null }) {
         <section className="panel" aria-labelledby="job-form-heading">
           <h2 id="job-form-heading">{editingId ? 'Edit job' : 'Post a job'}</h2>
           <form onSubmit={saveJob}>
-            <fieldset>
+            <fieldset disabled={pending}>
               <legend className="visually-hidden">Job posting details</legend>
               <label htmlFor="posting-title">Job title</label>
               <input id="posting-title" type="text" required maxLength="160" value={jobForm.title} onChange={(event) => updateField('title', event.target.value)} />
@@ -161,6 +187,10 @@ export default function EmployerPage({ user, applications = null }) {
               <label htmlFor="posting-type">Job type</label>
               <select id="posting-type" value={jobForm.job_type} onChange={(event) => updateField('job_type', event.target.value)}>
                 {['Full-time', 'Part-time', 'Contract', 'Internship', 'Temporary'].map((type) => <option key={type} value={type}>{type}</option>)}
+              </select>
+              <label htmlFor="posting-status">Posting status</label>
+              <select id="posting-status" value={jobForm.status} onChange={(event) => updateField('status', event.target.value)}>
+                {['open', 'closed', 'filled'].map((status) => <option key={status} value={status}>{status}</option>)}
               </select>
               <div className="form-row">
                 <div>
@@ -173,9 +203,9 @@ export default function EmployerPage({ user, applications = null }) {
                 </div>
               </div>
               <label htmlFor="posting-description">Description</label>
-              <textarea id="posting-description" required rows="5" value={jobForm.description} onChange={(event) => updateField('description', event.target.value)} />
+              <textarea id="posting-description" required maxLength={10000} rows="5" value={jobForm.description} onChange={(event) => updateField('description', event.target.value)} />
               <label htmlFor="posting-requirements">Requirements</label>
-              <textarea id="posting-requirements" rows="4" value={jobForm.requirements} onChange={(event) => updateField('requirements', event.target.value)} />
+              <textarea id="posting-requirements" maxLength={10000} rows="4" value={jobForm.requirements} onChange={(event) => updateField('requirements', event.target.value)} />
               <div className="form-actions">
                 <button type="submit">{editingId ? 'Save Changes' : 'Post Job'}</button>
                 {editingId && <button className="button-secondary" type="button" onClick={cancelEdit}>Cancel Edit</button>}
