@@ -48,7 +48,7 @@ export default function JobDetailsPage({ user }) {
       setApplicationError('Sign in as a job seeker before applying.');
       return;
     }
-    // The backend has no application submission route yet.
+    // waiting on the backend application route
     setApplicationError('Application submission is not connected yet. No application has been sent.');
   }
 

@@ -1,3 +1,4 @@
+//api service/requests for jobs
 import { mockJobs } from '../data/mockJobs.js';
 import { filterJobs } from '../utils/jobs.js';
 
@@ -57,7 +58,7 @@ export async function searchJobs(filters, { signal, fallbackJobs } = {}) {
   signal?.throwIfAborted();
   if (usingMockData) return filterJobs(mockJobs, filters);
 
-  // The API's title filter ignores descriptions. Match broader keywords locally.
+  // check keywords locally since the api only searches job titles
   const params = new URLSearchParams();
   for (const key of ['location', 'job_type', 'salary', 'employer']) {
     if (filters[key]) params.set(key, filters[key]);
@@ -68,7 +69,7 @@ export async function searchJobs(filters, { signal, fallbackJobs } = {}) {
     const query = params.toString();
     jobs = checkJobs(await request(`/jobs/search${query ? `?${query}` : ''}`, signal));
   } catch (error) {
-    // Support a backend deployment that has listings but no search route yet.
+    // filter the loaded jobs if the search route is missing
     if (![404, 405].includes(error.status)) throw error;
     jobs = fallbackJobs ?? await getJobs({ signal });
   }

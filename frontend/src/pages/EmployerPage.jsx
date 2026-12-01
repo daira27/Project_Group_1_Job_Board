@@ -35,7 +35,7 @@ export default function EmployerPage({ user, applications = null }) {
       }
 
       try {
-        // The existing public API returns open jobs, including their employer ID.
+        // use employer ids to find this user's jobs in the public list
         const allJobs = await getJobs({ signal: controller.signal });
         if (!controller.signal.aborted) {
           setJobs(allJobs.filter((job) => Number(job.employer_id) === Number(user.id)));

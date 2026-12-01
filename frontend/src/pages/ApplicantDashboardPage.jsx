@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import WorkspaceLayout from '../components/WorkspaceLayout.jsx';
 
-// null means the API is not connected; an empty array means there are no results.
+// null means not connected yet, [] means no applications
 export default function ApplicantDashboardPage({ user, applications = null }) {
   return (
     <WorkspaceLayout title="Job seeker workspace" user={user}>
